@@ -193,17 +193,65 @@ function renderTop() {
 function txnTable(rows, { showCancel = false } = {}) {
   if (!rows.length) return '<table><tbody><tr><td class="muted center">내역이 없습니다.</td></tr></tbody></table>';
   return `<table><thead><tr><th>번호</th><th>일자</th><th>구분</th><th>품목</th><th class="r">수량</th><th class="r">처리 후 재고</th>
-    <th class="r">단가</th><th>거래처</th><th>담당자</th><th>비고</th>${showCancel ? "<th></th>" : ""}</tr></thead><tbody>
+    <th class="r">단가</th><th class="r">금액</th><th>거래처</th><th>담당자</th><th>비고</th>${showCancel ? "<th></th>" : ""}</tr></thead><tbody>
     ${rows.map((t) => `<tr class="${t.canceled ? "canceled" : ""}">
       <td class="id">${shortId(t.id)}</td><td class="nowrap">${esc(t.date)}</td>
       <td><span class="tag t-${t.type}">${TYPE_LABEL[t.type]}</span></td>
       <td>${esc(t.itemCode)} ${esc(t.itemName)}</td>
       <td class="r ${t.qtyM < 0 ? "minus" : "plus"}">${fmtSigned(t.qtyM)} ${esc(t.unit)}</td>
       <td class="r">${fmtQ(t.stockAfterM)}</td>
-      <td class="r">${fmtW(t.unitPrice)}</td><td>${esc(t.partnerName)}</td><td>${esc(t.userName)}</td>
+      <td class="r">${fmtW(t.unitPrice)}</td><td class="r">${t.type === "IN" || t.type === "OUT" ? fmtW(amountOf(t)) : ""}</td><td>${esc(t.partnerName)}</td><td>${esc(t.userName)}</td>
       <td>${esc(t.memo)}${t.canceled ? ' <span class="tag gray">취소됨</span>' : ""}</td>
       ${showCancel ? `<td>${isAdmin() && !t.canceled && t.type !== "CANCEL" ? `<button class="small danger" data-cancel="${t.id}">취소</button>` : ""}</td>` : ""}
     </tr>`).join("")}</tbody></table>`;
+}
+
+const amountOf = (t) => (Math.abs(t.qtyM) / 1000) * (t.unitPrice || 0);
+
+// 일자별 · 품목별 / 거래처별 입고·출고 금액 집계 (취소된 거래와 재고조정·취소 기록은 제외)
+function dailySummary(rows) {
+  const byDate = new Map();
+  for (const t of rows) {
+    if (t.canceled || (t.type !== "IN" && t.type !== "OUT")) continue;
+    const d = byDate.get(t.date) ?? { items: new Map(), partners: new Map(), IN: 0, OUT: 0 };
+    const amt = amountOf(t);
+    const it = d.items.get(t.itemCode) ?? { label: `${t.itemCode} ${t.itemName}`, unit: t.unit, INq: 0, OUTq: 0, IN: 0, OUT: 0 };
+    it[t.type + "q"] += Math.abs(t.qtyM); it[t.type] += amt;
+    d.items.set(t.itemCode, it);
+    const pk = t.partnerId || "-";
+    const p = d.partners.get(pk) ?? { label: t.partnerName || "(거래처 없음)", IN: 0, OUT: 0 };
+    p[t.type] += amt;
+    d.partners.set(pk, p);
+    d[t.type] += amt;
+    byDate.set(t.date, d);
+  }
+  return [...byDate.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+}
+
+function summaryTable(days, mode) {
+  if (!days.length) return '<p class="muted">조회 기간에 입고·출고 내역이 없습니다.</p>';
+  const byItem = mode === "item";
+  const head = byItem
+    ? '<th>일자</th><th>품목</th><th class="r">입고 수량</th><th class="r">입고 금액</th><th class="r">출고 수량</th><th class="r">출고 금액</th>'
+    : '<th>일자</th><th>거래처</th><th class="r">입고 금액</th><th class="r">출고 금액</th>';
+  let total = { IN: 0, OUT: 0 };
+  const body = days.map(([date, d]) => {
+    const list = [...(byItem ? d.items : d.partners).values()].sort((a, b) => a.label.localeCompare(b.label, "ko"));
+    total.IN += d.IN; total.OUT += d.OUT;
+    const rows = list.map((r, i) => `<tr>${i === 0 ? `<td rowspan="${list.length + 1}" class="nowrap"><b>${esc(date)}</b></td>` : ""}
+      <td>${esc(r.label)}</td>
+      ${byItem ? `<td class="r">${r.INq ? `${fmtQ(r.INq)} ${esc(r.unit)}` : ""}</td><td class="r">${r.IN ? fmtW(r.IN) : ""}</td>
+        <td class="r">${r.OUTq ? `${fmtQ(r.OUTq)} ${esc(r.unit)}` : ""}</td><td class="r">${r.OUT ? fmtW(r.OUT) : ""}</td>`
+        : `<td class="r">${r.IN ? fmtW(r.IN) : ""}</td><td class="r">${r.OUT ? fmtW(r.OUT) : ""}</td>`}</tr>`).join("");
+    const sub = `<tr class="sep subtotal"><td><b>일계</b></td>${byItem
+      ? `<td></td><td class="r"><b>${fmtW(d.IN)}</b></td><td></td><td class="r"><b>${fmtW(d.OUT)}</b></td>`
+      : `<td class="r"><b>${fmtW(d.IN)}</b></td><td class="r"><b>${fmtW(d.OUT)}</b></td>`}</tr>`;
+    return rows + sub;
+  }).join("");
+  const foot = `<tr class="grand"><td colspan="2"><b>기간 합계</b></td>${byItem
+    ? `<td></td><td class="r"><b>${fmtW(total.IN)}</b></td><td></td><td class="r"><b>${fmtW(total.OUT)}</b></td>`
+    : `<td class="r"><b>${fmtW(total.IN)}</b></td><td class="r"><b>${fmtW(total.OUT)}</b></td>`}</tr>`;
+  return `<table class="summary"><thead><tr>${head}</tr></thead><tbody>${body}${foot}</tbody></table>`;
 }
 
 function bindCancel(root, after) {
@@ -414,6 +462,11 @@ async function viewHistory(view, params) {
       <label class="check"><input type="checkbox" name="hide" value="1" ${f.hide ? "checked" : ""}> 취소 건 숨김</label>
       <button class="primary">조회</button> <button type="button" id="xls">엑셀 내려받기</button>
     </form>
+    <h3>일자별 입고·출고 금액</h3>
+    <div class="tabs" id="sum-tabs"><button type="button" class="on" data-mode="item">품목별</button><button type="button" data-mode="partner">거래처별</button></div>
+    <p class="muted">금액 = 수량 × 단가. 취소된 거래와 재고조정은 제외합니다. 위 조회 조건이 그대로 적용됩니다.</p>
+    <div id="sum">${summaryTable(dailySummary(rows), "item")}</div>
+    <h3>내역</h3>
     <p class="muted">총 ${rows.length}건${isAdmin() ? " · 잘못 입력한 거래는 '취소'를 누르면 반대 거래가 기록됩니다" : ""}</p>
     <div id="tbl">${txnTable(pageRows, { showCancel: true })}</div>
     ${pages > 1 ? `<div class="pager">${f.page > 1 ? `<a href="${qs(f.page - 1)}">이전</a>` : ""}<span>${f.page} / ${pages}</span>${f.page < pages ? `<a href="${qs(f.page + 1)}">다음</a>` : ""}</div>` : ""}`;
@@ -423,6 +476,11 @@ async function viewHistory(view, params) {
     const p = new URLSearchParams({ from: form.from.value, to: form.to.value, item: form.item.value, type: form.type.value, partner: form.partner.value, hide: form.hide.checked ? "1" : "" });
     location.hash = "#/history?" + p.toString();
   };
+  const days = dailySummary(rows);
+  $$("#sum-tabs button", view).forEach((b) => b.onclick = () => {
+    $$("#sum-tabs button", view).forEach((x) => x.classList.toggle("on", x === b));
+    $("#sum").innerHTML = summaryTable(days, b.dataset.mode);
+  });
   bindCancel(view, () => route());
   $("#xls").onclick = (e) => guard(e.target, () => exportXlsx(rows, items, f));
 }
