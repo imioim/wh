@@ -8,6 +8,7 @@ import {
   runTransaction, writeBatch, serverTimestamp, updateDoc, addDoc,
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 import { firebaseConfig as localConfig } from "./firebase-config.js";
+import { VERSION } from "./version.js";
 
 // Firebase Hosting에 배포하면 /__/firebase/init.json 에서 프로젝트 연결 정보를 자동으로 받는다.
 // (다른 곳에서 열 때는 firebase-config.js 값을 사용)
@@ -175,19 +176,30 @@ async function cancelTxn(id, reason) {
 // ── 화면 공통 ────────────────────────────────────────────
 function renderTop() {
   const top = $("#top");
-  if (!me || !["staff", "admin"].includes(me.role) || !me.active) { top.hidden = true; return; }
+  const show = !!me && ["staff", "admin"].includes(me.role) && me.active;
+  document.body.classList.toggle("with-side", show);
+  if (!show) { top.hidden = true; return; }
   top.hidden = false;
+  const link = (href, label) => `<a href="${href}" data-path="${href.slice(1)}">${label}</a>`;
   top.innerHTML = `
     <a class="brand" href="#/">자재관리</a>
     <nav>
-      <a href="#/">재고 현황</a><a href="#/txn/IN">입고</a><a href="#/txn/OUT">출고</a>
-      ${isAdmin() ? '<a href="#/txn/ADJ">재고조정</a>' : ""}
-      <a href="#/history">입출고 내역</a><a href="#/monthly">월별 집계</a><a href="#/partners">거래처</a>
-      ${isAdmin() ? '<a href="#/items">품목</a><a href="#/users">사용자</a>' : ""}
+      ${link("#/", "재고 현황")}${link("#/txn/IN", "입고")}${link("#/txn/OUT", "출고")}
+      ${isAdmin() ? link("#/txn/ADJ", "재고조정") : ""}
+      ${link("#/history", "입출고 내역")}${link("#/monthly", "월별 집계")}${link("#/partners", "거래처")}
+      ${isAdmin() ? link("#/items", "품목") + link("#/users", "사용자") : ""}
     </nav>
     <div class="who"><a href="#/me">${esc(me.name)}${isAdmin() ? " (관리자)" : ""}</a>
-      <button class="link" id="logout">로그아웃</button></div>`;
+      <button class="link" id="logout">로그아웃</button>
+      <span class="ver">v${VERSION}</span></div>`;
   $("#logout").onclick = () => signOut(auth);
+  markActiveMenu();
+}
+
+// 사이드 메뉴에서 지금 보고 있는 화면을 표시
+function markActiveMenu() {
+  const path = (location.hash.slice(1) || "/").split("?")[0] || "/";
+  $$("#top nav a").forEach((a) => a.classList.toggle("on", a.dataset.path === path));
 }
 
 function txnTable(rows, { showCancel = false } = {}) {
@@ -680,7 +692,7 @@ async function route() {
     view.innerHTML = `<div class="card narrow"><h2>화면을 불러오지 못했습니다</h2><p>${esc(errMsg(e))}</p></div>`;
   }
 }
-window.addEventListener("hashchange", route);
+window.addEventListener("hashchange", () => { markActiveMenu(); route(); });
 
 onAuthStateChanged(auth, async (user) => {
   me = null;

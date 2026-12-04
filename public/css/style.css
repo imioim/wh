@@ -2,13 +2,19 @@
 body { margin: 0; font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; font-size: 14px; color: #1f2933; background: #f4f6f8; }
 a { color: #1d5fbf; text-decoration: none; }
 a:hover { text-decoration: underline; }
-.top { display: flex; align-items: center; gap: 24px; padding: 0 20px; height: 52px; background: #1f2d3d; color: #fff; position: sticky; top: 0; z-index: 5; }
+/* 사이드 메뉴 */
+.top { position: fixed; top: 0; left: 0; bottom: 0; width: 200px; display: flex; flex-direction: column; background: #1f2d3d; color: #fff; z-index: 5; overflow-y: auto; }
 .top a { color: #dfe7ef; }
-.top .brand { font-weight: 700; font-size: 16px; color: #fff; }
-.top nav { display: flex; gap: 16px; flex-wrap: wrap; flex: 1; }
-.top .who { display: flex; gap: 10px; align-items: center; }
-button.link { background: none; border: 0; color: #dfe7ef; cursor: pointer; font: inherit; padding: 0; }
+.top a:hover { text-decoration: none; }
+.top .brand { display: block; padding: 18px 20px; font-weight: 700; font-size: 17px; color: #fff; border-bottom: 1px solid #2f4155; }
+.top nav { display: flex; flex-direction: column; padding: 10px 0; flex: 1; }
+.top nav a { display: block; padding: 10px 20px; border-left: 3px solid transparent; }
+.top nav a:hover { background: #2a3b4f; }
+.top nav a.on { background: #2a3b4f; color: #fff; font-weight: 600; border-left-color: #5b9bf0; }
+.top .who { display: flex; flex-direction: column; gap: 6px; padding: 14px 20px; border-top: 1px solid #2f4155; font-size: 13px; }
+button.link { background: none; border: 0; color: #dfe7ef; cursor: pointer; font: inherit; padding: 0; text-align: left; }
 main { max-width: 1280px; margin: 0 auto; padding: 20px; }
+body.with-side main { margin-left: 200px; max-width: none; padding: 20px 28px; }
 h2 { margin: 6px 0 14px; } h2 small { font-weight: 400; color: #66788a; font-size: 14px; }
 h3 { margin: 28px 0 10px; }
 .muted { color: #66788a; } .center { text-align: center; } .nowrap { white-space: nowrap; }
@@ -59,7 +65,13 @@ table.edit input:not([type=checkbox]), table.edit select { width: 100%; padding:
 .scroll { overflow-x: auto; }
 table.monthly td, table.monthly th { padding: 6px 8px; }
 @media (max-width: 760px) {
-  .top { height: auto; flex-wrap: wrap; padding: 10px; gap: 8px; }
+  .top { position: sticky; width: auto; bottom: auto; flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .top .brand { border-bottom: 0; padding: 12px 14px; }
+  .top nav { flex-direction: row; flex-wrap: wrap; padding: 0 6px; flex-basis: 100%; order: 3; }
+  .top nav a { padding: 8px 10px; border-left: 0; border-bottom: 3px solid transparent; }
+  .top nav a.on { border-bottom-color: #5b9bf0; }
+  .top .who { flex-direction: row; border-top: 0; margin-left: auto; padding: 12px 14px; }
+  body.with-side main { margin-left: 0; padding: 16px; }
   .grid2 { grid-template-columns: 1fr; } .span2 { grid-column: auto; }
   .stats { flex-direction: column; }
   table { display: block; overflow-x: auto; }
@@ -70,3 +82,4 @@ table.monthly td, table.monthly th { padding: 6px 8px; }
 table.summary { margin-bottom: 6px; }
 table.summary tr.subtotal td { background: #f7f9fb; }
 table.summary tr.grand td { background: #eef3fa; border-top: 2px solid #c3ccd5; }
+.top .ver { color: #8796a8; font-size: 12px; }
