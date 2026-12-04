@@ -79,3 +79,13 @@ public/js/app.js         화면과 입출고 처리 전체
 public/js/firebase-config.js  프로젝트 연결 정보 (직접 입력)
 public/css/style.css     화면 스타일
 ```
+
+## 9. GitHub 연동과 버전 관리
+
+이 저장소(`imioim/wh`)의 `main` 브랜치에 올리면 GitHub Actions가 Firebase(warehouse 프로젝트, `donghae-tour`)에
+Hosting과 보안 규칙을 자동 배포합니다. 설정 파일: `.github/workflows/firebase-deploy.yml`
+
+- 수정 작업은 새 브랜치에서 하고 풀 리퀘스트를 엽니다. 풀 리퀘스트마다 7일간 유지되는 미리보기 주소가 댓글로 달립니다.
+- 미리보기에서 확인한 뒤 병합하면 https://donghae-tour.web.app 에 반영됩니다.
+- 문제가 생기면 GitHub에서 해당 커밋을 되돌리거나(Revert), Firebase 콘솔 → Hosting → 출시 기록에서 이전 버전으로 롤백합니다.
+- 인증은 Workload Identity 연동(키 없음)을 씁니다. 배포 계정 `gh-deploy-wh`는 이 저장소에서만 쓸 수 있고, Hosting·보안 규칙 배포 권한만 있습니다.
